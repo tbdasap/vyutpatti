@@ -125,6 +125,146 @@ fn lisp_to_slp1(lipika: &mut Lipika, input: &str) -> String {
     out
 }
 
+/// The line width at which an expression is broken. This is `FORMAT_WIDTH` of the web app.
+const FORMAT_WIDTH: usize = 72;
+
+/// How much one level of nesting is indented.
+const INDENT: &str = "  ";
+
+/// A parsed expression: an atom, with its width, or a list.
+enum Node {
+    Atom { text: String, width: usize },
+    List(Vec<Node>),
+}
+
+impl Node {
+    /// The node on one line, with its width.
+    fn flat(&self) -> (String, usize) {
+        match self {
+            Node::Atom { text, width } => (text.clone(), *width),
+            Node::List(items) => {
+                let parts: Vec<(String, usize)> = items.iter().map(Node::flat).collect();
+                let text = parts.iter().map(|(t, _)| t.as_str()).collect::<Vec<_>>().join(" ");
+                let width = parts.iter().map(|(_, w)| w).sum::<usize>()
+                    + parts.len().saturating_sub(1)
+                    + 2;
+                (format!("({text})"), width)
+            }
+        }
+    }
+}
+
+/// Whether `c` separates atoms. This is `\s` of JavaScript, as the web app uses.
+fn is_space(c: char) -> bool {
+    c.is_whitespace() || c == '\u{feff}'
+}
+
+/// Parses `text` into nodes, or returns None if its parentheses do not balance. `width` gives the
+/// width of an atom.
+fn parse_nodes(text: &str, width: &mut dyn FnMut(&str) -> usize) -> Option<Vec<Node>> {
+    fn flush(token: &mut String, stack: &mut [Vec<Node>], width: &mut dyn FnMut(&str) -> usize) {
+        if !token.is_empty() {
+            let w = width(token);
+            let text = std::mem::take(token);
+            stack.last_mut().expect("the stack is never empty").push(Node::Atom { text, width: w });
+        }
+    }
+    let mut stack: Vec<Vec<Node>> = vec![Vec::new()];
+    let mut token = String::new();
+    for c in text.chars() {
+        if c == '(' {
+            flush(&mut token, &mut stack, width);
+            stack.push(Vec::new());
+        } else if c == ')' {
+            flush(&mut token, &mut stack, width);
+            if stack.len() == 1 {
+                return None;
+            }
+            let list = stack.pop().expect("checked above");
+            stack.last_mut().expect("the root is left").push(Node::List(list));
+        } else if is_space(c) {
+            flush(&mut token, &mut stack, width);
+        } else {
+            token.push(c);
+        }
+    }
+    flush(&mut token, &mut stack, width);
+    if stack.len() == 1 {
+        stack.pop()
+    } else {
+        None
+    }
+}
+
+fn atom_text(node: &Node) -> &str {
+    match node {
+        Node::Atom { text, .. } => text,
+        Node::List(_) => unreachable!("only atoms are joined"),
+    }
+}
+
+fn layout(node: &Node, indent: usize, width: usize) -> String {
+    let (flat, flat_width) = node.flat();
+    let Node::List(items) = node else { return flat };
+    if indent + flat_width <= width {
+        return flat;
+    }
+    let pad = " ".repeat(indent + INDENT.len());
+    let atoms_from = |start: usize| {
+        items[start..]
+            .iter()
+            .take_while(|n| matches!(n, Node::Atom { .. }))
+            .count()
+    };
+    let mut lines = Vec::new();
+    let mut i = 0;
+    let mut first = "(".to_string();
+    match items.first() {
+        // The head and the atoms that directly follow it stay on the first line.
+        Some(Node::Atom { .. }) => {
+            let j = atoms_from(0);
+            first.push_str(&items[..j].iter().map(atom_text).collect::<Vec<_>>().join(" "));
+            i = j;
+        }
+        Some(list) => {
+            first.push_str(&layout(list, indent + 1, width));
+            i = 1;
+        }
+        None => {}
+    }
+    lines.push(first);
+    while i < items.len() {
+        if let Node::Atom { .. } = items[i] {
+            // A run of atoms shares a line.
+            let j = i + atoms_from(i);
+            let run = items[i..j].iter().map(atom_text).collect::<Vec<_>>().join(" ");
+            lines.push(format!("{pad}{run}"));
+            i = j;
+        } else {
+            lines.push(format!("{pad}{}", layout(&items[i], indent + INDENT.len(), width)));
+            i += 1;
+        }
+    }
+    format!("{})", lines.join("\n"))
+}
+
+/// Lays out the expression or expressions in `text` as the Format button of the web app does: a
+/// list that fits in `FORMAT_WIDTH` columns stays on one line, and a longer one keeps its head on
+/// the first line, with each sublist on a line of its own, indented by two spaces. The text of an
+/// atom is kept as it is, and `atom_width` gives the width that counts. The web app measures its
+/// text in SLP1, so the breaks come out the same for Devanagari. Returns None if the parentheses
+/// do not balance.
+fn format_lisp(text: &str, atom_width: &mut dyn FnMut(&str) -> usize) -> Option<String> {
+    let nodes = parse_nodes(text, atom_width)?;
+    Some(
+        nodes
+            .iter()
+            .map(|n| layout(n, 0, FORMAT_WIDTH))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
 /// Escapes a CSV field for a cell of an HTML table inside Markdown. A blank line would end the
 /// HTML block, so line breaks become character references, and `{{` must not reach mdBook.
 fn cell(s: &str) -> String {
@@ -223,6 +363,16 @@ fn main() {
             None => text,
         };
         let comment = if comment.trim().is_empty() { "--" } else { comment };
+        // The expression is shown laid out as the Format button of the web app does.
+        let shown = match format_lisp(lisp.trim(), &mut |atom| {
+            lisp_to_slp1(&mut lipika, atom).chars().count()
+        }) {
+            Some(laid_out) => laid_out,
+            None => {
+                warnings.push(format!("row {n} ({slp}): the parentheses do not balance"));
+                lisp.trim().to_string()
+            }
+        };
         rows.push(format!(
             "<tr><td class=\"n\">{n}</td>\
              <td class=\"dev\">{dev}</td>\
@@ -232,7 +382,7 @@ fn main() {
             dev = link(format!("ॐ {} नमः", cell(dev))),
             slp = link(cell(slp)),
             comment = cell(comment),
-            lisp = cell(lisp),
+            lisp = cell(&shown),
         ));
     }
 
@@ -259,4 +409,64 @@ fn main() {
     }
     let path = format!("{OUTPUT}/SUMMARY.md");
     fs::write(&path, summary).unwrap_or_else(|e| fail(format!("cannot write {path}: {e}")));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Formats SLP1 text, where an atom is as wide as it is long.
+    fn format(text: &str) -> Option<String> {
+        format_lisp(text, &mut |atom| atom.chars().count())
+    }
+
+    // These are the tests of `formatLisp` in the web app (tests/js/LispComplete.test.js).
+
+    #[test]
+    fn a_short_expression_stays_on_one_line_and_spaces_are_normalized() {
+        assert_eq!(
+            format("(sup  (:prAtipadika rAma)\n puM  tftIyA eka)").unwrap(),
+            "(sup (:prAtipadika rAma) puM tftIyA eka)"
+        );
+    }
+
+    #[test]
+    fn a_long_expression_breaks_by_nesting() {
+        let text = "(sup (:samAsa tatpuruza (:sup (:prAtipadika yogin) puM zazWI eka) \
+                    (:sup (:prAtipadika ISvara) puM praTamA eka)) puM praTamA eka)";
+        let expected = [
+            "(sup",
+            "  (:samAsa tatpuruza",
+            "    (:sup (:prAtipadika yogin) puM zazWI eka)",
+            "    (:sup (:prAtipadika ISvara) puM praTamA eka))",
+            "  puM praTamA eka)",
+        ]
+        .join("\n");
+        assert_eq!(format(text).unwrap(), expected);
+        // Formatting again changes nothing.
+        assert_eq!(format(&expected).unwrap(), expected);
+    }
+
+    #[test]
+    fn each_top_level_expression_has_its_own_line() {
+        assert_eq!(format("(a b)   (c d)").unwrap(), "(a b)\n(c d)");
+    }
+
+    #[test]
+    fn unbalanced_parentheses_give_none_and_empty_text_gives_empty_text() {
+        assert_eq!(format("(a (b)"), None);
+        assert_eq!(format("a b)"), None);
+        assert_eq!(format("").unwrap(), "");
+    }
+
+    #[test]
+    fn the_width_of_an_atom_is_not_the_length_of_its_text() {
+        // Both atoms are 40 wide, so the list is 83 wide and breaks, though its text is short.
+        let text = "(a b)";
+        let out = format_lisp(text, &mut |_| 40).unwrap();
+        assert_eq!(out, "(a b)", "a list whose head and atoms are all atoms stays whole");
+        let nested = "(a (b c))";
+        assert_eq!(format_lisp(nested, &mut |_| 40).unwrap(), "(a\n  (b c))");
+        assert_eq!(format_lisp(nested, &mut |_| 1).unwrap(), "(a (b c))");
+    }
 }
