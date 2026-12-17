@@ -1,18 +1,29 @@
-# Vishnu Sahasranama derivations
+# Vyutpatti
 
-A site with the names of the Vishnu Sahasranama, Shankara's bhashya (public domain), and the
-derivation of each word with [vidyut-prakriya](https://github.com/ambuda-org/vidyut).
+Sanskrit texts with the derivation of their words by
+[vidyut-prakriya](https://github.com/ambuda-org/vidyut). Each text is an
+[mdBook](https://github.com/rust-lang/mdBook) of its own, and all of them are published as one site.
 
-`data/vishnu.csv` is the only file of content that is edited by hand. It has the columns
-`BASya comments`, `Devanagari`, `SLP1` and `Lisp`; other columns are ignored.
+## Layout
+
+- `books/<name>/`: one book. It is published at `<site>/<name>/`.
+- `shared/`: the widget script and styles, which each book links to.
+- `tools/make-pages/`: writes the pages of the Vishnu Sahasranama from its CSV.
+- `index.html`: the front page, which lists the books.
+
+## Vishnu Sahasranama
+
+The names with Shankara's bhashya (public domain).
+`books/vishnu-sahasranama/data/vishnu.csv` is the only file of content that is edited by hand. It
+has the columns `BASya comments`, `Devanagari`, `SLP1` and `Lisp`; other columns are ignored.
 
 ## Preview
 
-You need Rust and [mdBook](https://github.com/rust-lang/mdBook) 0.5.4.
+You need Rust and mdBook 0.5.4.
 
 ```sh
 cargo run --release --manifest-path tools/make-pages/Cargo.toml
-mdbook serve site --open
+mdbook serve books/vishnu-sahasranama --open
 ```
 
 The first command derives every row that has an expression. It prints a warning for each row whose
@@ -21,6 +32,14 @@ derivation does not give its `SLP1` word, and still writes the pages.
 The derivation widget is loaded from <https://ambuda-org.github.io/vidyullekha/>, so it follows
 that site's version of the engine, while the check uses the commit pinned in
 `tools/make-pages/Cargo.toml`. `tools/make-pages/dhatupatha.tsv` is copied from that commit.
+
+## Adding a book
+
+1. Make `books/<name>/` with a `book.toml` and `src/`, and link `widget.js` and `theme.css` from
+   `shared/`.
+2. Add it to `index.html`.
+
+If its pages are generated, give it a generator and a step in `.github/workflows/pages.yml`.
 
 ## Publishing
 

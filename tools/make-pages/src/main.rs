@@ -1,4 +1,4 @@
-//! Generates the Markdown pages of the site from `data/vishnu.csv`.
+//! Generates the Markdown pages of the Vishnu Sahasranama book from its `data/vishnu.csv`.
 //!
 //! The CSV needs a header row with these columns, in any order (other columns are ignored):
 //!
@@ -16,7 +16,7 @@
 //! cargo run --release --manifest-path tools/make-pages/Cargo.toml
 //! ```
 //!
-//! It writes `names-NNNN.md` (100 rows each) and `SUMMARY.md` into `site/src/`.
+//! It writes `names-NNNN.md` (100 rows each) and `SUMMARY.md` into the book's `src/`.
 
 use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -27,8 +27,8 @@ use vidyut_prakriya::vyakarana_lisp_codec::encode_expression;
 use vidyut_prakriya::vyakarana_lisp_wrap::{Evaluation, LispEvaluator, SectionBody};
 use vidyut_prakriya::{Dhatupatha, Vyakarana};
 
-const INPUT: &str = "data/vishnu.csv";
-const OUTPUT: &str = "site/src";
+const INPUT: &str = "books/vishnu-sahasranama/data/vishnu.csv";
+const OUTPUT: &str = "books/vishnu-sahasranama/src";
 const DEMO: &str = "https://ambuda-org.github.io/vidyullekha/index.html";
 const ROWS_PER_PAGE: usize = 100;
 

@@ -1,7 +1,8 @@
 .DS_Store
-# Built by tools/make-pages from data/vishnu.csv
-site/src/SUMMARY.md
-site/src/names-*.md
+# Built by tools/make-pages
+books/vishnu-sahasranama/src/SUMMARY.md
+books/vishnu-sahasranama/src/names-*.md
 # Build output
-site/book/
+books/*/book/
+public/
 tools/make-pages/target/
