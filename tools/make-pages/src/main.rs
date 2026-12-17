@@ -179,7 +179,7 @@ fn main() {
             .unwrap_or_else(|| fail(format!("{INPUT} has no `{name}` column")))
     };
     let (c_comment, c_dev, c_slp, c_lisp) = (
-        column("BASya comments"),
+        column("Sankara BAzya"),
         column("Devanagari"),
         column("SLP1"),
         column("Lisp"),
