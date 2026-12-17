@@ -21,3 +21,9 @@ derivation does not give its `SLP1` word, and still writes the pages.
 The derivation widget is loaded from <https://ambuda-org.github.io/vidyullekha/>, so it follows
 that site's version of the engine, while the check uses the commit pinned in
 `tools/make-pages/Cargo.toml`. `tools/make-pages/dhatupatha.tsv` is copied from that commit.
+
+## Publishing
+
+A push to `main` builds and publishes the site (`.github/workflows/pages.yml`). The repository's
+Pages source, under Settings → Pages, must be "GitHub Actions". A pull request is built but not
+published.
