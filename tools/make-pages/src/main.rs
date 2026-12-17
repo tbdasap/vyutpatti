@@ -17,6 +17,10 @@
 //! ```
 //!
 //! It writes `names-NNNN.md` (100 rows each) and `SUMMARY.md` into the book's `src/`.
+//!
+//! With `-- --format-csv`, it instead rewrites the `Lisp` column of the CSV, laying out each
+//! expression as the pages show it. Nothing else in the file changes, and a second run changes
+//! nothing.
 
 use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -300,6 +304,26 @@ fn check(evaluator: &LispEvaluator, expression: &str, word: &str) -> Result<(), 
     }
 }
 
+/// Writes `records` as CSV: a field is quoted only if it has a comma, a quote or a line break.
+fn write_csv(records: &[Vec<String>]) -> String {
+    let mut out = String::new();
+    for record in records {
+        let fields: Vec<String> = record
+            .iter()
+            .map(|f| {
+                if f.contains([',', '"', '\n', '\r']) || (record.len() == 1 && f.is_empty()) {
+                    format!("\"{}\"", f.replace('"', "\"\""))
+                } else {
+                    f.clone()
+                }
+            })
+            .collect();
+        out.push_str(&fields.join(","));
+        out.push('\n');
+    }
+    out
+}
+
 fn fail(message: String) -> ! {
     eprintln!("{message}");
     exit(1);
@@ -324,6 +348,38 @@ fn main() {
         column("SLP1"),
         column("Lisp"),
     );
+
+    if std::env::args().skip(1).any(|a| a == "--format-csv") {
+        let mut lipika = Lipika::new();
+        let mut all = vec![header.clone()];
+        let (mut changed, mut unbalanced) = (0, 0);
+        for (i, record) in records.iter().enumerate() {
+            let mut record = record.clone();
+            record.resize(record.len().max(c_lisp + 1), String::new());
+            let lisp = record[c_lisp].trim().to_string();
+            if !lisp.is_empty() {
+                let laid_out = format_lisp(&lisp, &mut |atom| {
+                    lisp_to_slp1(&mut lipika, atom).chars().count()
+                });
+                match laid_out {
+                    Some(l) if l != record[c_lisp] => {
+                        record[c_lisp] = l;
+                        changed += 1;
+                    }
+                    Some(_) => {}
+                    None => {
+                        eprintln!("row {}: the parentheses do not balance; left as it is", i + 1);
+                        unbalanced += 1;
+                    }
+                }
+            }
+            all.push(record);
+        }
+        fs::write(INPUT, write_csv(&all))
+            .unwrap_or_else(|e| fail(format!("cannot write {INPUT}: {e}")));
+        println!("laid out {changed} expressions, {unbalanced} left as they were");
+        return;
+    }
 
     let vyakarana = Vyakarana::new();
     // An empty dhatupatha would turn off the lookup of dhatus written without their markers.
@@ -457,6 +513,17 @@ mod tests {
         assert_eq!(format("(a (b)"), None);
         assert_eq!(format("a b)"), None);
         assert_eq!(format("").unwrap(), "");
+    }
+
+    #[test]
+    fn a_csv_is_written_with_the_quotes_it_needs_and_read_back_the_same() {
+        let records = vec![
+            vec!["a,b".to_string(), "say \"hi\"".to_string(), "two\nlines".to_string(), "plain".to_string()],
+            vec!["".to_string(), "x".to_string()],
+        ];
+        let text = write_csv(&records);
+        assert_eq!(text, "\"a,b\",\"say \"\"hi\"\"\",\"two\nlines\",plain\n,x\n");
+        assert_eq!(parse_csv(&text), records);
     }
 
     #[test]

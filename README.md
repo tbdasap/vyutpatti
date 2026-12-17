@@ -30,7 +30,14 @@ The first command derives every row that has an expression. It prints a warning 
 derivation does not give its `SLP1` word, and still writes the pages.
 
 The expressions are shown laid out as the Format button of the Vidyut demo does (lines of up to 72
-columns, each sublist of a long list on its own line). The CSV is not changed.
+columns, each sublist of a long list on its own line). The pages do not change the CSV. To lay out
+the expressions in the CSV itself, for example after adding rows, run
+
+```sh
+cargo run --release --manifest-path tools/make-pages/Cargo.toml -- --format-csv
+```
+
+Nothing else in the file changes, and running it again changes nothing.
 
 The derivation widget is loaded from <https://ambuda-org.github.io/vidyullekha/>, so it follows
 that site's version of the engine, while the check uses the commit pinned in
