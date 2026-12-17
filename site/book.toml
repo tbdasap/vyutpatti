@@ -1,0 +1,8 @@
+[book]
+title = "Vishnu Sahasranama derivations"
+language = "sa"
+src = "src"
+
+[output.html]
+additional-css = ["theme.css"]
+additional-js = ["widget.js"]

@@ -1,0 +1,11 @@
+[package]
+name = "make-pages"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+vidyut-lipi = { git = "https://github.com/ambuda-org/vidyut", rev = "13beec79245b566eb5c10b2eca572945c4f3de92" }
+vidyut-prakriya = { git = "https://github.com/ambuda-org/vidyut", rev = "13beec79245b566eb5c10b2eca572945c4f3de92" }
+
+[workspace]

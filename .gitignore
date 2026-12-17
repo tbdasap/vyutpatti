@@ -1,0 +1,7 @@
+.DS_Store
+# Built by tools/make-pages from data/vishnu.csv
+site/src/SUMMARY.md
+site/src/names-*.md
+# Build output
+site/book/
+tools/make-pages/target/
