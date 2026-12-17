@@ -2,7 +2,7 @@
 //!
 //! The CSV needs a header row with these columns, in any order (other columns are ignored):
 //!
-//! - `BASya comments`: free text, shown as is. Use `--` for no comment.
+//! - `Sankara BAzya`: free text, shown as is. Use `--` for no comment.
 //! - `Devanagari`: the word. The page shows it as `ॐ <word> नमः`.
 //! - `SLP1`: the word in SLP1.
 //! - `Lisp`: the expression, in Devanagari or SLP1. It may be empty.
@@ -249,7 +249,7 @@ fn main() {
         let body = format!(
             "# Names {first}–{last}\n\n\
              <table class=\"words\">\n<thead><tr><th>#</th><th>Devanagari</th><th>SLP1</th>\
-             <th>BASya comments</th><th>Lisp expression</th></tr></thead>\n<tbody>\n\
+             <th>Sankara BAzya</th><th>Lisp expression</th></tr></thead>\n<tbody>\n\
              {}\n</tbody>\n</table>\n",
             chunk.join("\n")
         );

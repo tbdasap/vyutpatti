@@ -15,7 +15,7 @@ Sanskrit texts with the derivation of their words by
 
 The names with Shankara's bhashya (public domain).
 `books/vishnu-sahasranama/data/vishnu.csv` is the only file of content that is edited by hand. It
-has the columns `BASya comments`, `Devanagari`, `SLP1` and `Lisp`; other columns are ignored.
+has the columns `Sankara BAzya`, `Devanagari`, `SLP1` and `Lisp`; other columns are ignored.
 
 ## Preview
 
